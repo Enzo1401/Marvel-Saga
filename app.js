@@ -49,6 +49,56 @@ async function importAll(file) {
   } catch (e) { console.warn(e); alert("Ce fichier n'est pas une sauvegarde de l'app, ou il est abîmé.") }
 }
 
+/* ---- Image « Mon top Marvel » à partager ---- */
+const ranked = () => S.films.filter(f => rec(f.id).seen && rec(f.id).rating).sort((a, b) => rec(b.id).rating - rec(a.id).rating);
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src });
+const svgImg = f => loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1296" viewBox="0 0 200 240">${f.art[3]}</svg>`));
+async function topImage(films) {
+  const W = 1080, H = 1040 + (films.length - 1) * 186 + 110, c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = W; c.height = H;
+  await Promise.all(['800 90px "Barlow Condensed"', '600 40px Barlow', '500 34px Barlow'].map(f => document.fonts.load(f))).catch(() => {});
+  const imgs = await Promise.all(films.map(async f => (pics[f.id] && await loadImg(pics[f.id]).catch(() => null)) || svgImg(f)));
+  const cond = s => `800 ${s}px "Barlow Condensed", "Arial Narrow", sans-serif`, txt = (s, w = 500) => `${w} ${s}px Barlow, sans-serif`;
+  const pic = (f, im, X, Y, w, h) => {
+    x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip();
+    const g = x.createLinearGradient(0, Y, 0, Y + h); g.addColorStop(0, f.art[0]); g.addColorStop(1, f.art[1]); x.fillStyle = g; x.fillRect(X, Y, w, h);
+    const k = Math.max(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * k, ih = im.naturalHeight * k;
+    x.drawImage(im, X + (w - iw) / 2, Y + (h - ih) * .3, iw, ih); x.restore();
+  };
+  const star5 = (r, X, Y, s) => { const p = new Path2D(SP); for (let i = 0; i < 5; i++) { const v = Math.max(0, Math.min(1, r / 2 - i)); x.save(); x.translate(X + i * s * 1.08, Y); x.scale(s / 24, s / 24); x.fillStyle = '#55565d'; x.fill(p); if (v) { x.beginPath(); x.rect(0, 0, 24 * v, 24); x.clip(); x.fillStyle = '#ff3b44'; x.fill(p) } x.restore() } };
+  // Coupe un titre en lignes, en réduisant la taille s'il est trop long.
+  const lines = (t, w, max, size) => { for (;; size -= 3) { x.font = cond(size); const out = ['']; for (const m of t.split(' ')) { const l = out.at(-1), n = l ? l + ' ' + m : m; if (l && x.measureText(n).width > w) out.push(m); else out[out.length - 1] = n } if (size < 30 || (out.length <= max && out.every(l => x.measureText(l).width <= w))) return {out, size} } };
+  x.fillStyle = '#0c0c0e'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#d8131c'; x.fillRect(0, 0, W, 190);
+  x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; x.font = cond(112); x.fillText('Mon top Marvel', 60, 134);
+  const [a] = films; pic(a, imgs[0], 0, 190, W, 810);
+  const g = x.createLinearGradient(0, 480, 0, 1000); g.addColorStop(0, 'rgba(12,12,14,0)'); g.addColorStop(.62, 'rgba(12,12,14,.86)'); g.addColorStop(1, '#0c0c0e'); x.fillStyle = g; x.fillRect(0, 480, W, 521);
+  const big = lines(a.title, 780, 2, 96); x.fillStyle = '#fff'; x.font = cond(230); x.fillText('1', 60, 970); x.font = cond(big.size);
+  big.out.forEach((l, i) => x.fillText(l, 210, 890 - (big.out.length - 1 - i) * big.size * 1.02)); star5(rec(a.id).rating, 208, 920, 52);
+  films.slice(1).forEach((f, i) => {
+    const Y = 1040 + i * 186, t = lines(f.title, 650, 2, 54), top = Y + 80 - (t.out.length * t.size * 1.04 + 52) / 2;
+    x.fillStyle = '#fff'; x.font = cond(104); x.textAlign = 'center'; x.fillText(i + 2, 104, Y + 116); x.textAlign = 'left';
+    pic(f, imgs[i + 1], 190, Y, 130, 160); x.fillStyle = '#fff'; x.font = cond(t.size);
+    t.out.forEach((l, j) => x.fillText(l, 356, top + t.size * (.84 + j * 1.04))); star5(rec(f.id).rating, 354, top + t.out.length * t.size * 1.04 + 10, 38);
+  });
+  x.fillStyle = '#b9bac0'; x.font = txt(32); x.fillText('Fais le tien : ' + (location.host + location.pathname).replace(/index\.html$|\/$/g, ''), 60, H - 44);
+  const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error('image')), 'image/png'));
+  return new File([blob], 'mon-top-marvel.png', {type: 'image/png'});
+}
+let topFile = null, topUrl = '';
+async function openTop() {
+  // L'image est prête avant l'appui sur Partager : iOS refuse un partage lancé trop longtemps après le geste.
+  $('shr-go').disabled = true; $('shr-img').hidden = true; $('shr-msg').textContent = 'Création de ton image…'; $('shr').showModal();
+  try {
+    topFile = await topImage(ranked().slice(0, 5)); URL.revokeObjectURL(topUrl); topUrl = URL.createObjectURL(topFile);
+    $('shr-img').src = topUrl; $('shr-img').hidden = false; $('shr-go').disabled = false; $('shr-msg').textContent = '';
+  } catch (e) { console.warn(e); $('shr-msg').textContent = "L'image n'a pas pu être créée. Ferme cette fenêtre, puis réessaie." }
+}
+async function shareTop() {
+  if (navigator.canShare?.({files: [topFile]})) { try { await navigator.share({files: [topFile]}) } catch (e) { if (e.name !== 'AbortError') $('shr-msg').textContent = "Le partage n'a pas marché. Garde le doigt appuyé sur l'image pour l'enregistrer." } return }
+  const a = document.createElement('a'); a.href = topUrl; a.download = topFile.name; a.click();
+}
+
 /* ---- Affichage ---- */
 const check = f => `<button class="chk" data-chk="${f.id}" aria-pressed="${rec(f.id).seen}" aria-label="${esc(f.title)} : vu"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13"/><path d="M9.500 15.500l4 4 7.500-8.500"/></svg></button>`;
 function row(f, nx) {
@@ -72,12 +122,12 @@ function render() {
   for (const b of document.querySelectorAll('.tabs button')) b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
 }
 function notes() {
-  const seen = S.films.filter(f => rec(f.id).seen), rated = seen.filter(f => rec(f.id).rating).sort((a, b) => rec(b.id).rating - rec(a.id).rating), todo = seen.filter(f => !rec(f.id).rating);
+  const seen = S.films.filter(f => rec(f.id).seen), rated = ranked(), todo = seen.filter(f => !rec(f.id).rating);
   const avg = rated.length ? num((rated.reduce((s, f) => s + rec(f.id).rating, 0) / rated.length / 2).toFixed(1)) : '–';
   const li = (f, u) => `<li class="row"><button class="open" data-open="${f.id}"><span class="th">${art(f)}</span><span><h3>${esc(f.title)}</h3><small>${u}</small>${rec(f.id).note ? `<span class="quote">${esc(rec(f.id).note)}</span>` : ''}</span></button></li>`;
   $('notes').innerHTML = `<h1>Mes notes</h1><div class="fig"><div><b>${seen.length}</b><span>film${seen.length > 1 ? 's' : ''} vu${seen.length > 1 ? 's' : ''}</span></div><div><b>${avg}</b><span>note moyenne</span></div><div><b>${dur(seen.reduce((s, f) => s + f.min, 0))}</b><span>devant l'écran</span></div></div>`
     + (todo.length ? `<section><h2>À noter</h2><ul>${todo.map(f => li(f, '<span class="st">Donner une note</span>')).join('')}</ul></section>` : '')
-    + (rated.length ? `<section><h2>Mon classement</h2><ul>${rated.map(f => li(f, `<span class="mini">${stars(rec(f.id).rating)}</span>${num(rec(f.id).rating / 2)} sur 5`)).join('')}</ul></section>` : '')
+    + (rated.length ? `<section><h2>Mon classement</h2><button class="btn" id="top" style="width:100%;margin:12px 0 4px">Partager mon top</button><ul>${rated.map(f => li(f, `<span class="mini">${stars(rec(f.id).rating)}</span>${num(rec(f.id).rating / 2)} sur 5`)).join('')}</ul></section>` : '')
     + (!seen.length ? `<p class="hint" style="margin-top:20px">Coche un film dans Parcours, puis donne-lui une note. Ton classement apparaîtra ici.</p>` : '')
     + `<section class="bak"><h2>Sauvegarde</h2><p class="sub">Tes notes sont uniquement dans ce téléphone. Garde une copie de temps en temps, par exemple dans Fichiers.</p><div class="acts"><button class="btn" id="exp">Créer une copie</button><button class="btn alt" id="imp">Restaurer</button></div></section>`;
 }
@@ -158,15 +208,19 @@ async function swapPoster(id, data) {
   if (open === id) { $('pic').innerHTML = art(byId[id]); posterUi() } else render();
 }
 $('x').onclick = () => $('dlg').close();
+$('shr').onclick = e => { if (e.target === $('shr')) $('shr').close() };
 $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').close() };
 $('dlg').addEventListener('close', () => { const id = open; open = null; render(); if (id && tab === 'path') document.querySelector(`#list [data-open="${id}"]`)?.focus({preventScroll: true}) });
 
 /* ---- Actions ---- */
 let tt;
-function toast(msg, undo) { const t = $('toast'); t.firstElementChild.textContent = msg; t.lastElementChild.onclick = () => { undo(); t.classList.remove('on') }; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 5000) }
+function toast(msg, undo, label = 'Annuler', ms = 5000) { const t = $('toast'); t.lastElementChild.textContent = label; t.firstElementChild.textContent = msg; t.lastElementChild.onclick = () => { undo(); t.classList.remove('on') }; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms) }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (b.id === 'exp') exportAll();
+  if (b.id === 'top') openTop();
+  else if (b.id === 'shr-go') shareTop();
+  else if (b.id === 'shr-x') $('shr').close();
+  else if (b.id === 'exp') exportAll();
   else if (b.id === 'imp') $('impf').click();
   else if (d.open) sheet(d.open);
   else if (d.saw) { save(d.saw, {seen: true, date: today()}); sheet(d.saw) }
@@ -182,5 +236,14 @@ $('impf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if
 render();
 // Dans Safari (pas encore installée) : expliquer l'installation, car l'app installée a sa propre mémoire.
 $('inst').hidden = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
+if ('serviceWorker' in navigator) {
+  let go = false;
+  const offer = w => { if (w && navigator.serviceWorker.controller) toast('Nouvelle version disponible', () => { go = true; w.postMessage('maj') }, 'Mettre à jour', 20000) };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (go) location.reload() });
+  navigator.serviceWorker.register('sw.js').then(r => {
+    offer(r.waiting);
+    r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w) }) });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}) });
+  }).catch(e => console.warn(e));
+}
 }

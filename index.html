@@ -83,6 +83,8 @@ ul{list-style:none;margin:8px 0 0;padding:0}
 
 #inst{background:#ffe08a;color:#1a1400;padding:14px 20px;font-size:15.5px}
 .bak{border-top:1px solid var(--line);margin-top:36px}.bak .btn.alt{background:var(--soft);color:var(--ink)}
+#shr{height:fit-content;max-height:calc(100dvh - var(--top) - 28px)}#shr>div{display:flex;flex-direction:column;max-height:inherit;padding:20px 20px calc(20px + var(--bot))}
+#shr h2{font-size:32px}#shr img{display:block;flex:0 1 auto;min-height:0;max-width:100%;max-height:62dvh;object-fit:contain;margin:14px auto 0;border-radius:10px}#shr .btn{flex:1}#shr .btn.alt{flex:0 1 auto;background:var(--soft);color:var(--ink)}#shr .btn:disabled{opacity:.5}
 
 /* Barre du bas */
 .tabs{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-top:1px solid var(--line);padding:0 0 var(--bot)}
@@ -155,6 +157,7 @@ dt{color:var(--mute)}dd{margin:0}
   <button id="t-notes" data-tab="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.200l-5.600 3.100 1.200-6.300L3 9.600l6.300-.8z"/></svg>Mes notes</button>
 </nav>
 <dialog id="dlg" aria-labelledby="dt"><button id="x" aria-label="Fermer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button><div id="body"></div></dialog>
+<dialog id="shr" aria-labelledby="shr-t"><div><h2 id="shr-t">Partager mon top</h2><img id="shr-img" alt="Image de mon top Marvel" hidden><p class="sub" id="shr-msg" role="status"></p><div class="acts"><button class="btn" id="shr-go">Partager</button><button class="btn alt" id="shr-x">Fermer</button></div></div></dialog>
 <input type="file" id="impf" accept="application/json,.json" hidden>
 <div id="toast" role="status"><span></span><button>Annuler</button></div>
 
